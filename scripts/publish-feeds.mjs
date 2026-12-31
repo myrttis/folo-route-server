@@ -14,7 +14,19 @@ fs.mkdirSync('dist/feed', { recursive: true });
 const ok = [];
 for (const route of routes) {
   try {
-    const feed = await extractFromUrl(route.sourceUrl, { selectors: route.selectors, limit: route.limit });
+    let feed;
+    try {
+      feed = await extractFromUrl(route.sourceUrl, { selectors: route.selectors, limit: route.limit });
+    } catch (err) {
+      // Some source sites block datacenter IPs (GitHub runners get 403).
+      // Fall back to the last snapshot committed from a machine that can
+      // reach the source (scripts/make-snapshots.mjs).
+      const snapPath = `data/snapshots/${route.id}.json`;
+      if (!fs.existsSync(snapPath)) throw err;
+      const snap = JSON.parse(fs.readFileSync(snapPath, 'utf8'));
+      feed = snap.feed;
+      console.log(`${route.id}: live fetch failed (${err.message}), using snapshot from ${snap.generatedAt}`);
+    }
     if (route.title) feed.title = route.title;
     const self = `${base}/feed/${route.id}.xml`;
     fs.writeFileSync(`dist/feed/${route.id}.xml`, toRss(feed, self));

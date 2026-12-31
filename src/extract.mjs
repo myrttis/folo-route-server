@@ -277,6 +277,50 @@ export function parseHtml(html, baseUrl, { selectors = {}, limit = 30 } = {}) {
   return { title, description, link: baseUrl, image, items, discoveredFeeds, strategy };
 }
 
+// JSON list APIs (JS-rendered sites whose data comes from an items[] API).
+// Maps common field names; ranking-style payloads keep their order, so no
+// pubDate is emitted (readers would re-sort by date and destroy the ranking) —
+// the publish time goes into the description instead.
+export function parseJsonItems(data, baseUrl, { limit = 30 } = {}) {
+  const list = Array.isArray(data) ? data
+    : [data?.items, data?.data, data?.results, data?.posts].find(Array.isArray);
+  if (!list?.length) return null;
+  const items = [];
+  list.forEach((n, i) => {
+    if (!n || typeof n !== 'object') return;
+    const link = abs(n.canonicalUrl || n.url || n.link || n.href || n.permalink, baseUrl);
+    if (!link) return;
+    const author = clean(n.cosplayerDisplayName || n.author?.name || n.authorName || n.username || '');
+    const handle = clean(n.cosplayerUsername || n.username || n.handle || '');
+    let title = clean(n.title || n.name || n.headline || n.text || '');
+    if (!title && author) title = handle && !author.includes(handle) ? `${author} (@${handle})` : author;
+    if (!title) return;
+    if (n.likeCount != null) title = `#${i + 1} ${title}`;
+    const media = Array.isArray(n.media) ? n.media[0] : null;
+    const image = abs(n.image?.url || n.image || n.thumbnailUrl || n.cover ||
+      media?.thumbnailUrl || (media?.mediaType === 'image' ? media?.sourceUrl : null), baseUrl) || undefined;
+    const bits = [];
+    if (n.likeCount != null) bits.push(`❤️ ${n.likeCount}`);
+    if (n.repostCount != null) bits.push(`🔁 ${n.repostCount}`);
+    if (n.bookmarkCount != null) bits.push(`🔖 ${n.bookmarkCount}`);
+    if (Array.isArray(n.mediaTypes) && n.mediaTypes.length) bits.push(n.mediaTypes.join('/'));
+    const published = n.providerPublishedAt || n.publishedAt || n.datePublished || n.createdAt;
+    if (published) bits.push(`发布于 ${String(published).replace('T', ' ').slice(0, 16)} UTC`);
+    items.push({
+      title: title.slice(0, 220),
+      link,
+      description: clean(n.description || n.summary || '') || bits.join(' · ') || undefined,
+      image,
+      author: author || undefined,
+    });
+  });
+  if (!items.length) return null;
+  return {
+    title: new URL(baseUrl).hostname, description: '', link: baseUrl,
+    items: finalize(items, limit), discoveredFeeds: [], strategy: 'json-api',
+  };
+}
+
 export async function extractFromUrl(url, { selectors = {}, limit = 30, allowPrivate = false } = {}) {
   const page = await fetchPage(url, { allowPrivate });
   if (page.isFeed) {
@@ -284,6 +328,12 @@ export async function extractFromUrl(url, { selectors = {}, limit = 30, allowPri
       title: new URL(page.url).hostname, description: '', link: page.url, items: [],
       discoveredFeeds: [{ url: page.url, title: '该地址本身就是 feed' }], strategy: 'already-feed',
     };
+  }
+  if (/json/.test(page.contentType) || /^\s*[[{]/.test(page.html)) {
+    try {
+      const feed = parseJsonItems(JSON.parse(page.html), page.url, { limit });
+      if (feed) return feed;
+    } catch { /* not JSON after all; fall through to HTML */ }
   }
   return parseHtml(page.html, page.url, { selectors, limit });
 }

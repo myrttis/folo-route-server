@@ -16,5 +16,18 @@
     "itemCount": 24,
     "createdAt": "2026-12-31T15:48:58.337Z",
     "updatedAt": "2026-12-31T15:48:58.337Z"
+  },
+  {
+    "id": "cosxive-net-api-adult-42e7d6",
+    "sourceUrl": "https://cosxive.net/api/adult/snapshots/post/ranking?period=24h&media=all&sort=cosxive&initial=1",
+    "title": "CosXive 24時間ランキング",
+    "description": "",
+    "selectors": {},
+    "limit": 50,
+    "strategy": "json-api",
+    "discoveredFeeds": [],
+    "itemCount": 50,
+    "createdAt": "2026-12-31T16:02:25.677Z",
+    "updatedAt": "2026-12-31T16:02:25.677Z"
   }
 ]

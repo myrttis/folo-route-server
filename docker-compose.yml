@@ -1,0 +1,38 @@
+# Folo Route Server + optional official RSSHub with the generated private routes.
+# Usage:
+#   cp .env.example .env   # set ADMIN_TOKEN and PUBLIC_BASE_URL
+#   docker compose up -d --build                 # generator only (port 1210)
+#   docker compose --profile rsshub up -d        # + official RSSHub (port 1200)
+services:
+  route-server:
+    build: .
+    container_name: folo-route-server
+    restart: unless-stopped
+    ports:
+      - "1210:1210"
+    environment:
+      ADMIN_TOKEN: "${ADMIN_TOKEN:?Set ADMIN_TOKEN in .env}"
+      ACCESS_KEY: "${ACCESS_KEY:-}"
+      PUBLIC_BASE_URL: "${PUBLIC_BASE_URL:-}"
+      FOLO_OWNER_ID: "${FOLO_OWNER_ID:-}"
+      CACHE_TTL_SECONDS: "${CACHE_TTL_SECONDS:-600}"
+    volumes:
+      - ./data:/app/data
+      - ./routes-user:/app/routes-user
+
+  # Optional: official RSSHub. Generated routes appear under /custom/<id>
+  # after restarting this container (it loads USER_ROUTES_PATH at startup).
+  rsshub:
+    image: diygod/rsshub:latest
+    container_name: rsshub
+    restart: unless-stopped
+    profiles: ["rsshub"]
+    ports:
+      - "1200:1200"
+    environment:
+      NODE_ENV: production
+      CACHE_TYPE: memory
+      USER_ROUTES_PATH: /app/routes-user
+      ACCESS_KEY: "${ACCESS_KEY:-}"
+    volumes:
+      - ./routes-user:/app/routes-user:ro

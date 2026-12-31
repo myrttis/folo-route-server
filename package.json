@@ -1,0 +1,25 @@
+{
+  "name": "folo-route-server",
+  "version": "1.0.0",
+  "description": "Generate RSS routes for websites Folo/RSSHub do not support yet",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "node src/server.mjs",
+    "dev": "node --watch src/server.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "private": "true",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0"
+  }
+}

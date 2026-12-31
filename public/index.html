@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Folo 路由生成器</title>
+<style>
+  :root{--bg:#faf7f2;--card:#fff;--ink:#1c1917;--muted:#78716c;--line:#e7e0d6;--accent:#ea580c;--accent-ink:#fff}
+  @media (prefers-color-scheme:dark){:root{--bg:#141210;--card:#1e1b18;--ink:#f5f0ea;--muted:#a8a29e;--line:#33302b;--accent:#f97316}}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  main{max-width:760px;margin:0 auto;padding:40px 20px 80px}
+  h1{font-size:28px;margin:0 0 6px}.sub{color:var(--muted);margin:0 0 28px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:20px}
+  label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+  input[type=url],input[type=text],input[type=password]{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:15px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  button{border:0;border-radius:999px;padding:11px 22px;font-size:15px;cursor:pointer;background:var(--accent);color:var(--accent-ink)}
+  button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  button.small{padding:6px 14px;font-size:13px}
+  details{margin-top:14px}summary{cursor:pointer;color:var(--muted);font-size:14px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}@media(max-width:560px){.grid{grid-template-columns:1fr}}
+  .err{color:#dc2626;white-space:pre-wrap}.ok{color:#16a34a}
+  .mono{font-family:ui-monospace,Menlo,monospace;font-size:13px;word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
+  ul.items{margin:10px 0;padding-left:20px}ul.items li{margin:4px 0}
+  .route{border-top:1px solid var(--line);padding:14px 0}.route:first-of-type{border-top:0}
+  .route h3{margin:0 0 2px;font-size:16px}.meta{color:var(--muted);font-size:13px;word-break:break-all}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Folo 路由生成器</h1>
+  <p class="sub">给 Folo / RSSHub 还不支持的网站生成订阅路由：粘贴它的列表页地址，生成后把 feed 链接粘到 Folo 里订阅即可。</p>
+
+  <section class="card">
+    <label for="url">网站列表页地址</label>
+    <input id="url" type="url" placeholder="https://example.com/news" autocomplete="off">
+    <label for="title">路由名称（可选，留空自动取页面标题）</label>
+    <input id="title" type="text" placeholder="例如：某站新闻">
+    <details>
+      <summary>高级选项（自动抽取不准时填 CSS 选择器）</summary>
+      <div class="grid">
+        <div><label>条目 item</label><input id="sel-item" type="text" placeholder=".news-list li"></div>
+        <div><label>标题 title</label><input id="sel-title" type="text" placeholder="h2"></div>
+        <div><label>链接 link</label><input id="sel-link" type="text" placeholder="a"></div>
+        <div><label>日期 date</label><input id="sel-date" type="text" placeholder="time"></div>
+        <div><label>图片 image</label><input id="sel-image" type="text" placeholder="img"></div>
+        <div><label>摘要 description</label><input id="sel-description" type="text" placeholder="p"></div>
+      </div>
+      <label>管理员令牌（服务器设了 ADMIN_TOKEN 时填）</label>
+      <input id="token" type="password" autocomplete="off">
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input id="force" type="checkbox"> 即使网站已有 feed / 抽不到条目也强制生成</label>
+    </details>
+    <div class="row">
+      <button id="previewBtn" class="ghost">先预览</button>
+      <button id="createBtn">生成路由</button>
+    </div>
+    <div id="result" style="margin-top:16px"></div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 4px;font-size:19px">已生成的路由</h2>
+    <p class="meta">全部导入 Folo：<a href="#" onclick="download('/opml.xml','folo-routes.opml');return false">下载 OPML</a> 后在 Folo 里导入；或逐条复制 feed 链接添加。
+    挂到自建 RSSHub：<a href="#" onclick="download('/api/export/rsshub/custom.mjs','custom.mjs');return false">下载 custom.mjs</a> 放进 RSSHub 的 USER_ROUTES_PATH 目录并重启。</p>
+    <div id="routes"></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+$('token').value = localStorage.getItem('adminToken') || '';
+const selectors = () => Object.fromEntries(['item','title','link','date','image','description']
+  .map(k => [k, $('sel-' + k).value.trim()]).filter(([, v]) => v));
+const payload = () => ({ url: $('url').value.trim(), title: $('title').value.trim() || undefined,
+  selectors: selectors(), force: $('force').checked });
+const headers = () => { const t = $('token').value.trim(); localStorage.setItem('adminToken', t);
+  return { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }; };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function call(path, body) {
+  const res = await fetch(path, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || ('HTTP ' + res.status)), { data });
+  return data;
+}
+function showItems(items) {
+  return items?.length ? '<ul class="items">' + items.slice(0, 10).map(i =>
+    `<li><a href="${esc(i.link)}" target="_blank" rel="noreferrer">${esc(i.title)}</a>${i.pubDate ? ' <span class="meta">' + esc(i.pubDate.slice(0,10)) + '</span>' : ''}</li>`).join('') + '</ul>' : '';
+}
+function showFeeds(feeds) {
+  return feeds?.length ? '<p>这个网站本身已有 feed，Folo 可直接订阅：</p>' +
+    feeds.map(f => `<div class="mono">${esc(f.url)}</div>`).join('') : '';
+}
+async function copy(text, btn) {
+  await navigator.clipboard.writeText(text).catch(() => prompt('复制这个链接：', text));
+  if (btn) { const old = btn.textContent; btn.textContent = '已复制'; setTimeout(() => btn.textContent = old, 1200); }
+}
+window.copy = copy;
+
+$('previewBtn').onclick = async () => {
+  $('result').innerHTML = '正在抓取页面…';
+  try {
+    const feed = await call('/api/preview', payload());
+    $('result').innerHTML = `<p class="ok">预览：${esc(feed.title)}，抽到 ${feed.items.length} 条（${esc(feed.strategy)}）</p>`
+      + showFeeds(feed.discoveredFeeds) + showItems(feed.items);
+  } catch (e) { $('result').innerHTML = `<p class="err">${esc(e.message)}</p>` + showFeeds(e.data?.discoveredFeeds); }
+};
+$('createBtn').onclick = async () => {
+  $('result').innerHTML = '正在生成…';
+  try {
+    const { route, preview, discoveredFeeds } = await call('/api/routes', payload());
+    $('result').innerHTML = `<p class="ok">已生成「${esc(route.title)}」，把这个链接粘到 Folo 里订阅：</p>
+      <div class="mono">${esc(route.feedUrl)}</div>
+      <div class="row"><button class="small" onclick="copy('${esc(route.feedUrl)}',this)">复制 feed 链接</button>
+      <button class="small ghost" onclick="copy('${esc(route.rsshubUrl)}',this)">复制 rsshub:// 路由</button></div>`
+      + showFeeds(discoveredFeeds) + showItems(preview);
+    loadRoutes();
+  } catch (e) { $('result').innerHTML = `<p class="err">${esc(e.message)}</p>` + showFeeds(e.data?.discoveredFeeds); }
+};
+
+async function loadRoutes() {
+  const res = await fetch('/api/routes', { headers: headers() });
+  if (!res.ok) { $('routes').innerHTML = '<p class="meta">填入管理员令牌（高级选项里）后刷新，即可看到已生成的路由。</p>'; return; }
+  const { routes } = await res.json();
+  $('routes').innerHTML = routes.length ? routes.map(r => `
+    <div class="route">
+      <h3>${esc(r.title)}</h3>
+      <div class="meta">源站：${esc(r.sourceUrl)} · ${r.itemCount ?? '?'} 条 · ${esc(r.strategy || '')}</div>
+      <div class="mono">${esc(r.feedUrl)}</div>
+      <div class="row" style="margin-top:8px">
+        <button class="small ghost" onclick="copy('${esc(r.feedUrl)}',this)">复制 feed</button>
+        <button class="small ghost" onclick="copy('${esc(r.rsshubUrl)}',this)">复制 rsshub://</button>
+        <button class="small ghost" onclick="del('${esc(r.id)}')">删除</button>
+      </div>
+    </div>`).join('') : '<p class="meta">还没有路由，在上面生成第一条。</p>';
+}
+window.download = async (path, name) => {
+  const res = await fetch(path, { headers: headers() });
+  if (!res.ok) { alert('需要管理员令牌'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await res.blob()); a.download = name; a.click();
+  URL.revokeObjectURL(a.href);
+};
+window.del = async (id) => {
+  if (!confirm('删除这条路由？Folo 里已订阅的源会失效。')) return;
+  const res = await fetch('/api/routes/' + id, { method: 'DELETE', headers: headers() });
+  if (!res.ok) alert((await res.json()).error || '删除失败');
+  loadRoutes();
+};
+$('token').addEventListener('change', loadRoutes);
+loadRoutes();
+</script>
+</body>
+</html>

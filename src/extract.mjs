@@ -166,7 +166,7 @@ function fromJsonLd($, base) {
     walk(data);
     for (const n of nodes) {
       const type = String(n['@type'] || '');
-      if (/Article|BlogPosting|NewsArticle|Product|VideoObject|Event|CreativeWork/.test(type) && (n.headline || n.name) && (n.url || n['@id'])) {
+      if (/Article|BlogPosting|NewsArticle|Product|VideoObject|Event|CreativeWork|ImageGallery|Photograph/.test(type) && (n.headline || n.name) && (n.url || n['@id'])) {
         items.push({
           title: n.headline || n.name,
           link: abs(n.url || n['@id'], base),

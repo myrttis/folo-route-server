@@ -1,20 +1,20 @@
 [
   {
-    "id": "ithome-com-384f10",
-    "sourceUrl": "https://www.ithome.com/",
-    "title": "IT之家（演示路由）",
-    "description": "IT之家，青岛软媒旗下的前沿科技门户网站。快速播报科技行业新闻头条快讯和手机数码产品评测，关注智能车电动车、AR/VR虚拟现实、苹果iOS/iPadOS、鸿蒙OS、谷歌Android、微软Win11/Win10/Win7，紧盯iPhone/iPad、安卓智能设备手机等数码潮流。",
-    "selectors": {},
+    "id": "coserslove-com-f63b0d",
+    "sourceUrl": "https://coserslove.com/",
+    "title": "Cosers爱 - 精选Cosplay图库",
+    "description": "发现最美的二次元Cosplay照片。浏览8444个精选图集，429869张高清照片，探索378个分类和2656个热门标签。",
+    "selectors": {
+      "item": "article.masonry-item",
+      "title": "h3",
+      "link": "a[href^=\"/album/\"]",
+      "image": "img"
+    },
     "limit": 30,
-    "strategy": "list-links",
-    "discoveredFeeds": [
-      {
-        "url": "https://www.ithome.com/rss/",
-        "title": "RSS 2.0"
-      }
-    ],
-    "itemCount": 30,
-    "createdAt": "2026-12-31T15:31:57.178Z",
-    "updatedAt": "2026-12-31T15:31:57.178Z"
+    "strategy": "custom-selector",
+    "discoveredFeeds": [],
+    "itemCount": 24,
+    "createdAt": "2026-12-31T15:48:58.337Z",
+    "updatedAt": "2026-12-31T15:48:58.337Z"
   }
 ]

@@ -4,7 +4,7 @@ on:
     - cron: "*/30 * * * *"
   workflow_dispatch:
   push:
-    paths: ["data/routes.json", "src/**", "scripts/**"]
+    paths: ["data/routes.json", "data/snapshots/**", "src/**", "scripts/**"]
 permissions:
   contents: read
   pages: write
